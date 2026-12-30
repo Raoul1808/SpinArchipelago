@@ -341,7 +341,7 @@ namespace SpinArchipelago
             switch (_clearCondition)
             {
                 case ClearCondition.Medal:
-                    if (medal.Rank <= _medalIndex)
+                    if (medal.Rank < _medalIndex)
                         return;
                     break;
 
