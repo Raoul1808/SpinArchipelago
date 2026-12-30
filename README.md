@@ -43,7 +43,12 @@ Steps:
     - The project contains post-build steps that copies the mod, its NuGet dependency and the generated pdb file
       when compiled in Debug. If you are running Windows, you might need to [convert the pdb file to a valid mono
       mdb file](https://gist.github.com/jbevain/ba23149da8369e4a966f) to be able to debug the mod in-game.
-4. Profit
+4. Locate `Archipelago.MultiClient.Net` and copy it in the game's plugins directory
+   - In Rider, you can expand the NuGet dependencies tab, right click on Archipelago.MultiClient.Net, Show in Explorer, then copy `lib/netstandard2.0/Archipelago.MultiClient.Net.dll` to the game's plugins directory alongside `SpinArchipelago.dll`
+   - I do not know how to handle this in other IDEs. This file used to appear in the build step, but since upgrading the project, it stopped doing it.
+   - Or you could also just yoink this file from a mod release I guess...
+   - Hopefully I can find a fix or a workaround to copy this file automatically.
+5. Profit
 
 ## License
 
