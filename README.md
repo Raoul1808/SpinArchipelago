@@ -11,7 +11,9 @@ way up. Clearing songs sends location checks and receiving items from other play
 
 WIP section since I didn't focus on the end-user side of things for the server-side.
 
-Client-Side:
+Automatic installation: use TakingFire's [SRXD Mod Manager](https://github.com/TakingFire/SRXDModManager)
+
+Manual installation:
 1. Install BepInEx on your game installation (v5, not v6)
    - You can use [this handy program](https://github.com/SRXDModdingGroup/SRXDBepInExInstaller/releases/tag/2.0.0b1)
      to install BepInEx on your game installation (**do not install v5.4.23 and later from the installer**).
