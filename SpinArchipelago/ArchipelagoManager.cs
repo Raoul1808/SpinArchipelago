@@ -505,7 +505,7 @@ namespace SpinArchipelago
             UnlockedSongs.Add((int)itemInfo.ItemId);
             Log.Info($"NEW ITEM: Obtained Item {itemInfo.ItemId} {itemInfo.ItemName} from {itemInfo.Player.Name} in {itemInfo.Player.Game}");
             if (_postConnecting) return;
-            Util.Notify($"Song {itemInfo.ItemName} unlocked (courtesy of {itemInfo.Player.Name})");
+            Util.Notify($"You received {itemInfo.ItemName} (sent by {itemInfo.Player})");
             if (XDSelectionListMenu.Instance?.isActiveAndEnabled ?? false)
             {
                 XDSelectionListMenu.Instance?.UpdateListDisplays();
