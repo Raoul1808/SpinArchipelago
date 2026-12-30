@@ -10,7 +10,6 @@ namespace SpinArchipelago
     [BepInDependency(SpinCorePlugin.Guid, SpinCorePlugin.Version)]
     public class Plugin : BaseUnityPlugin
     {
-        // TODO: Add buffer for notifications to prevent game crashing (note: should probably hijack this on SpinCore)
         // TODO: Add target accuracy back once I figured out how to get a REAL accuracy number
         // TODO: Add traps
         // TODO: Trap ideas:
@@ -47,6 +46,7 @@ namespace SpinArchipelago
             TranslationHelper.AddTranslation("SpinArchipelago_ClearsRequired", "Clears Required");
             TranslationHelper.AddTranslation("SpinArchipelago_ClearsRequired_Tooltip", "The amount of clears required to unlock the final song of the run. Clearing the final song will count as a goal completion.");
             TranslationHelper.AddTranslation("SpinArchipelago_ManuallyTriggerGoal", "Manually Trigger Goal");
+            TranslationHelper.AddTranslation("SpinArchipelago_ManualClearOverride", "Set song as cleared");
 #endif
             ArchipelagoManager.GrabConfigEntries(Config);
             ArchipelagoManager.InitUI();

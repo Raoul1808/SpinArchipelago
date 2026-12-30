@@ -37,11 +37,8 @@
 
     <ItemGroup>
       <EmbeddedResource Include="Resources\locale.json" />
-      <EmbeddedResource Include="Resources\SongList.txt" />
-      <None Remove="locale.json" />
-      <None Remove="SongList.txt" />
-      <None Remove="Resources\archipelago_white.png" />
       <EmbeddedResource Include="Resources\archipelago_white.png" />
+      <EmbeddedResource Include="Resources\SongList.json" />
     </ItemGroup>
 
     <ItemGroup>

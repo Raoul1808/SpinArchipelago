@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using Archipelago.MultiClient.Net;
 using Archipelago.MultiClient.Net.BounceFeatures.DeathLink;
 using Archipelago.MultiClient.Net.Enums;
@@ -58,18 +57,16 @@ namespace SpinArchipelago
         private static CustomGroup _debugGroup;
         private static CustomMultiChoice _clearConditionMultiChoice;
         private static CustomMultiChoice _medalRequirementMultiChoice;
-        private static CustomMultiChoice _targetAccuracyMultiChoice;
         private static CustomMultiChoice _clearsRequiredMultiChoice;
 #endif
 
         private static readonly List<int> UnlockedSongs = new List<int>();
         private static readonly Queue<DeathLink> DeathLinkBuffer = new Queue<DeathLink>();
-        private static Dictionary<string, int> _songNameToIdTable;
+        private static List<ArchipelagoSongId> _songs;
 
         private static bool _deathLinkEnabled;
         private static ClearCondition _clearCondition;
         private static int _medalIndex;
-        private static float _targetAccuracy;
 
         private static int _clearsRequiredForGoal;
         public static int BossSong { get; private set; }
@@ -94,11 +91,7 @@ namespace SpinArchipelago
 
         public static void ParseSongList()
         {
-            var dict = new Dictionary<string, int>();
-            var overrideFilePath = Path.Combine(Directory.GetParent(Assembly.GetExecutingAssembly().Location).FullName, "SongList.txt");
-            var songListRawStream = File.Exists(overrideFilePath)
-                ? File.OpenRead(overrideFilePath)
-                : Assembly.GetExecutingAssembly().GetManifestResourceStream("SpinArchipelago.Resources.SongList.txt");
+            var songListRawStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SpinArchipelago.Resources.SongList.json");
             if (songListRawStream == null)
                 throw new InvalidDataException("No song list");
             string songListRaw;
@@ -109,19 +102,9 @@ namespace SpinArchipelago
             if (songListRawStream is FileStream stream)
                 stream.Dispose();
 
-            foreach (string line in songListRaw.Split('\n'))
-            {
-                string[] elems = line.Trim().Split('|');
-                if (elems.Length < 2) continue;
-                string songName = elems[1];
-                if (dict.ContainsKey(songName)) continue;
-                if (!int.TryParse(elems[0], out int songId)) continue;
-                dict.Add(songName, songId);
-            }
-
-            if (dict.Count == 0)
+            _songs = JsonConvert.DeserializeObject<List<ArchipelagoSongId>>(songListRaw);
+            if (_songs.Count == 0)
                 throw new InvalidDataException("There are no songs in the list");
-            _songNameToIdTable = dict;
         }
 
         public static void InitUI()
@@ -225,15 +208,6 @@ namespace SpinArchipelago
                     () => new IntRange(1, MedalValue.RanksPerDifficulty + 1),
                     val => TrackDataMetadata.RankConversion[val].rankString
                 );
-                _targetAccuracyMultiChoice = UIHelper.CreateLargeMultiChoiceButton(
-                    _debugGroup.Transform,
-                    "Target Accuracy",
-                    "SpinArchipelago_TargetAccuracy",
-                    80,
-                    val => _targetAccuracy = val / 100f,
-                    () => new IntRange(0, 101),
-                    val => val + "%"
-                );
                 _clearsRequiredMultiChoice = UIHelper.CreateLargeMultiChoiceButton(
                     _debugGroup,
                     "Clears Required",
@@ -277,14 +251,14 @@ namespace SpinArchipelago
                             return;
                         }
 
-                        string bossSongName = _songNameToIdTable.FirstOrDefault(kvp => kvp.Value == BossSong).Key;
-                        var item = XDSelectionListMenu.Instance.ActiveList.items.Find(i => i.Title == bossSongName);
+                        var item = XDSelectionListMenu.Instance.ActiveList.items.Find(i => i is MetadataHandle h && h.trackInfoMetadata.trackId == BossSong);
                         if (item != null)
                             XDSelectionListMenu.Instance.ScrollToItem(item);
                         else
                             Util.Notify("Unable to find boss song. Make sure your filters are cleared.");
                     }
                 );
+#if DEBUG
                 UIHelper.CreateButton(
                     panelParent,
                     "GenerateSongList",
@@ -292,22 +266,31 @@ namespace SpinArchipelago
                     () =>
                     {
                         string path = Path.Combine(Directory.GetParent(Assembly.GetExecutingAssembly().Location).FullName, "GeneratedSongList.txt");
-                        // var songs = new List<ArchipelagoSongId>();
-                        var songs = new StringBuilder();
+                        var songs = new List<ArchipelagoSongId>();
+                        // var songs = new StringBuilder();
                         var songSelectItems = XDSelectionListMenu.Instance.ActiveList.items;
                         for (int i = 0; i < songSelectItems.Count; i++)
                         {
                             var songItem = songSelectItems[i];
-                            if (songItem is MetadataHandle handle)
-                                // songs.Add(new ArchipelagoSongId(i + 1, handle));
-                                songs.AppendLine($"{i + 1}|{handle.TrackInfoMetadata.title}");
+                            if (songItem is MetadataHandle handle && handle.Title != "Tutorial" && handle.trackInfoMetadata.trackId != 1)
+                                songs.Add(new ArchipelagoSongId(handle.trackInfoMetadata.trackId, handle));
+                                // songs.AppendLine($"{i + 1}|{handle.TrackInfoMetadata.title}");
                         }
 
-                        // string serializedSongs = JsonConvert.SerializeObject(songs);
-                        File.WriteAllText(path, songs.ToString());
+                        string serializedSongs = JsonConvert.SerializeObject(songs);
+                        File.WriteAllText(path, serializedSongs);
                         Util.Notify("Generated song list from current song selection. Check your plugins directory");
                     }
                 );
+                UIHelper.CreateButton(
+                    panelParent,
+                    "ManualClearOverride",
+                    "SpinArchipelago_ManualClearOverride",
+                    () => ClearSong(XDSelectionListMenu.Instance.CurrentPreviewTrack.Item1.Title,
+                        new MedalValue(727, FullComboState.PerfectPlus, TrackData.DifficultyType.Unknown, false),
+                        FullComboState.PerfectPlus)
+                );
+#endif
             };
         }
 
@@ -327,11 +310,13 @@ namespace SpinArchipelago
             );
         }
 
+        // PERF: optimize this
         public static bool IsSongUnlocked(string title)
         {
-            return _songNameToIdTable != null &&
-                   _songNameToIdTable.TryGetValue(title, out int id) &&
-                   UnlockedSongs.Contains(id);
+            if (_songs == null)
+                return false;
+            var song = _songs.Find(song => song.Title == title);
+            return UnlockedSongs.Contains(song.Id);
         }
 
         public static void PlayingTrack()
@@ -347,9 +332,11 @@ namespace SpinArchipelago
         public static void ClearSong(string name, MedalValue medal, FullComboState fcState)
         {
             if (!IsConnected ||
-                _songNameToIdTable == null ||
-                !_songNameToIdTable.TryGetValue(name, out int id) ||
-                _session.Locations.AllLocationsChecked.Contains(id))
+                _songs == null)
+                return;
+            var song = _songs.Find(song => song.Title == name);
+            if (song == null ||
+                _session.Locations.AllLocationsChecked.Contains(song.Id))
                 return;
             switch (_clearCondition)
             {
@@ -377,14 +364,14 @@ namespace SpinArchipelago
                 default:
                     break;
             }
-            _session.Locations.CompleteLocationChecks(id);
-            Util.Notify($"Completed song {id}. Location has been checked.");
+            _session.Locations.CompleteLocationChecks(song.Id);
+            Util.Notify($"Completed song {song.Title}. Location has been checked.");
             if (CanPlayBossSong && !UnlockedSongs.Contains(BossSong))
             {
                 UnlockedSongs.Add(BossSong);
                 Util.Notify("Boss Song unlocked. Clear it to finish your run!");
             }
-            if (id == BossSong)
+            if (song.Id == BossSong)
             {
                 _session.SetGoalAchieved();
                 Util.Notify("Congratulations, you have achieved your goal!");
@@ -493,7 +480,6 @@ namespace SpinArchipelago
             DeathLinkEnabled = (long)success.SlotData["deathLink"] == 1;
             _clearCondition = (ClearCondition)(int)(long)success.SlotData["clearCondition"];
             _medalIndex = (int)(long)success.SlotData["medalRequirement"] + 1;
-            _targetAccuracy = (int)(long)success.SlotData["targetAccuracy"] / 100f;
             BossSong = (int)(long)success.SlotData["bossSong"] + 1;
             _clearsRequiredForGoal = (int)(long)success.SlotData["clearsRequiredForGoal"];
             _deathLinkToggle.SetCurrentValue(DeathLinkEnabled ? 1 : 0);
@@ -503,7 +489,6 @@ namespace SpinArchipelago
 #if DEBUG
             _clearConditionMultiChoice.SetCurrentValue((int)_clearCondition);
             _medalRequirementMultiChoice.SetCurrentValue(_medalIndex);
-            _targetAccuracyMultiChoice.SetCurrentValue((int)(_targetAccuracy * 100));
             _clearsRequiredMultiChoice.SetCurrentValue(_clearsRequiredForGoal);
 #endif
         }
@@ -524,6 +509,12 @@ namespace SpinArchipelago
             if (XDSelectionListMenu.Instance?.isActiveAndEnabled ?? false)
             {
                 XDSelectionListMenu.Instance?.UpdateListDisplays();
+                var track = XDSelectionListMenu.Instance?.ActiveList.items.Find(item =>
+                    item is MetadataHandle handle && handle.trackInfoMetadata.trackId == (int)itemInfo.ItemId);
+                if (track is MetadataHandle trackHandle)
+                {
+                    XDSelectionListMenu.Instance?.TriggerUnlockOnTrack(trackHandle);
+                }
                 XDSelectionListMenu.Instance?.ActiveList?.SnapToIndex((int)itemInfo.ItemId);
             }
         }
