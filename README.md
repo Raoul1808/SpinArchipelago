@@ -32,17 +32,17 @@ Client-Side:
 ## Building
 
 Pre-requisites:
-- .NET Framework 4.7.2 and a modern .NET SDK (8.0 used for this project, could theoretically be any version)
+- Any modern .NET SDK (.NET 5.0 and above, must build .NET Standard 2.1)
 - Spin Rhythm XD with BepInEx and SpinCore
 
 Steps:
 1. Clone this repo
-2. Create a symlink named `srxd-dir` at the project's root that links to the game's installation directory
-    - Alternatively you can modify the .csproj file to change every srxd-dir reference to the game's path
+2. Open `SpinArchipelago/SpinArchipelago.csproj` in your favorite text editor and change `<SrxdDir>...</SrxdDir>` to point to where your game and mods are installed.
+   - This setup does not take into account the recent development of a mod manager, which installs mods in a separate directory. I have yet to update my workflow to take this into account, but for now, I assume a manual modding setup, and so should you to build this mod.
 3. Build
     - The project contains post-build steps that copies the mod, its NuGet dependency and the generated pdb file
       when compiled in Debug. If you are running Windows, you might need to [convert the pdb file to a valid mono
-      mdb](https://gist.github.com/jbevain/ba23149da8369e4a966f) file to be able to debug the mod in-game.
+      mdb file](https://gist.github.com/jbevain/ba23149da8369e4a966f) to be able to debug the mod in-game.
 4. Profit
 
 ## License
